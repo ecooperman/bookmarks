@@ -1,0 +1,9 @@
+venv/
+__pycache__/
+*.pyc
+bookmarks.db
+bookmarks.db.bak
+bookmarks.db-wal
+bookmarks.db-shm
+.DS_Store
+.idea/

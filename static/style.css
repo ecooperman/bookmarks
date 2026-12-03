@@ -1,0 +1,108 @@
+/* Base reset, tokens, layout (.app-header/main), forms, accordion cards,
+   add-toggle, message toasts, .app-nav, and buttons all live in
+   https://static.evancooperman.com/theme.css (linked from the shared head) - see
+   that repo's README before writing a rule that duplicates one already
+   there. Only this app's own look/behavior goes here.
+
+   Colours are ALWAYS the shared tokens (--bg --surface --muted-bg --border --text --muted --accent --accent-bg --danger[-bg]
+   --success[-bg] --warning[-bg]), never a hex code, so light and dark both follow (tests/test_pages.py checks).
+
+   To keep this app's brand distinct from the shared default (warm off-
+   white, green accent), override tokens here, e.g.:
+
+   :root {
+     --accent: #2454ff;
+     --accent-bg: #eef0f7;
+   }
+*/
+
+.form-help {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.bookmark-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.bookmark-filters input[type="search"] {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.bookmark-filters select {
+  flex: 1 1 10rem;
+  width: auto;
+  min-width: 0;
+}
+
+.bookmark-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.bookmark-list:empty {
+  display: none;
+}
+
+.bookmark {
+  padding: 0.6rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+
+.bookmark:last-child {
+  border-bottom: none;
+}
+
+.bookmark-title {
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.bookmark-title:hover {
+  text-decoration: underline;
+}
+
+.bookmark-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.bookmark-host {
+  overflow-wrap: anywhere;
+}
+
+.bookmark-place {
+  display: inline-block;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--muted-bg);
+  color: var(--text);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.empty-note {
+  color: var(--muted);
+  padding: 1rem 0;
+}
+
+#show-more {
+  margin-top: 0.75rem;
+}

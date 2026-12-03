@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en" data-ui="v2">
+<head>
+  {% include "shared_head.html" %}
+  <title>Bookmarks</title>
+  <link rel="stylesheet" href="{{ asset('style.css') }}" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>Bookmarks</h1>
+    <p class="subtitle">Every bookmark from every browser and profile, in one place.</p>
+  </header>
+
+  <div id="app-nav-mount"></div>
+
+  <main id="app">
+    <div id="page-message" class="page-message hidden"></div>
+
+    <button id="show-import" type="button" class="add-toggle" data-btn-icon="upload">Import bookmarks</button>
+
+    <form id="import-form" class="add-card hidden">
+      <p class="form-help">
+        Export the bookmarks from one browser profile, then add the file here. Do it once per profile; importing the same file again
+        changes nothing. <strong>Chrome or Edge:</strong> Bookmarks Manager, the &#8942; menu, Export bookmarks.
+        <strong>Firefox:</strong> Bookmarks, Manage bookmarks, Import and Backup, Export Bookmarks to HTML.
+        <strong>Safari:</strong> File, Export, Bookmarks.
+      </p>
+      <div class="field">
+        <label for="import-profile">Which browser profile is this? <span class="required">*</span></label>
+        <input id="import-profile" type="text" required maxlength="60" autocomplete="off" placeholder="e.g. Chrome - Personal" />
+      </div>
+      <div class="field">
+        <label for="import-file">The exported bookmarks file <span class="required">*</span></label>
+        <input id="import-file" type="file" required accept=".html,.htm,text/html" />
+      </div>
+      <div class="item-actions">
+        <button type="submit" class="save-btn" data-btn-icon="upload">Import</button>
+        <button type="button" id="cancel-import" class="cancel-btn">Cancel</button>
+      </div>
+    </form>
+
+    <section>
+      <div class="list-header">
+        <h2>Bookmarks</h2>
+        <span id="bookmark-count" class="list-count"></span>
+      </div>
+      <div class="bookmark-filters">
+        <input id="search" type="search" placeholder="Search titles, addresses and folders" aria-label="Search bookmarks" autocomplete="off" />
+        <select id="profile-filter" aria-label="Browser profile">
+          <option value="">Every profile</option>
+        </select>
+        <select id="folder-filter" aria-label="Folder" disabled>
+          <option value="">Every folder</option>
+        </select>
+        <select id="sort" aria-label="Order">
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="title">By title</option>
+        </select>
+      </div>
+      <ul id="bookmark-list" class="bookmark-list"></ul>
+      <button id="show-more" type="button" class="secondary-btn hidden" data-btn-icon="arrow-down">Show more</button>
+    </section>
+
+    <div id="app-version"></div>
+  </main>
+
+  <script src="{{ shared_asset('theme.js') }}"></script>
+  <script src="{{ shared_asset('icons.js') }}"></script>
+  <script src="{{ asset('version.js') }}"></script>
+  <script src="{{ asset('nav.js') }}"></script>
+  <script src="{{ asset('app.js') }}"></script>
+</body>
+</html>
