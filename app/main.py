@@ -9,7 +9,7 @@ from fastapi.templating import Jinja2Templates
 from shared_python import accounts_gate, feedback_relay, oidc_login, owned, pages
 
 from . import access, schemas
-from .routers import bookmarks
+from .routers import bookmarks, stats, users
 from .config import SHARED_ASSETS_BASE
 
 # Schema is owned by Alembic migrations (see migrations/) - run
@@ -78,6 +78,8 @@ app.get("/", response_class=HTMLResponse)(_render("index.html"))
 pages.install_cache_headers(app)
 
 app.include_router(bookmarks.router)
+app.include_router(users.router)  # the dashboard Users page drives this: let people in, take access away
+app.include_router(stats.router)  # what the dashboard stats pages ask: who has an account, when last here
 feedback_relay.install(app, "bookmarks")  # Send feedback in the menu, passed on to the dashboard's inbox (behind the accounts gate)
 
 app.mount("/", StaticFiles(directory="static", html=True), name="static")

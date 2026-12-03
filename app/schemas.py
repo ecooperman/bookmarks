@@ -13,6 +13,21 @@ class Me(BaseModel):
     logout_url: Optional[str] = None
 
 
+class UserOut(BaseModel):
+    id: int
+    email: str
+    status: str
+    is_admin: bool = False
+
+
+class UserAdd(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class UserStatus(BaseModel):
+    status: Literal["active", "removed"]
+
+
 MAX_FILE_CHARS = 30_000_000  # a bookmarks file with every favicon inlined is a few MB; this is far above any real one
 
 

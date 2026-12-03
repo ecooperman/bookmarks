@@ -2,7 +2,7 @@
 
 Every bookmark from every browser and Chrome profile, kept in one place outside any browser, so you can find and open any of
 them from anywhere without importing them into a browser first. It is also the archive that makes it safe to clear a browser's
-bookmarks and keep only the useful ones. Private to each person (`owned.OwnedMixin`); administrators only for now.
+bookmarks and keep only the useful ones. Private to each person (`owned.OwnedMixin`); anyone an administrator lets in on the dashboard's Users page can use it.
 
 ## Run it
 
@@ -45,19 +45,18 @@ which sets a session cookie on `.evancooperman.com`; `shared_python.accounts_gat
 an account, and runs each request inside that person's scope (`shared_python.owned`) so every query is filtered to them below
 the routes' own code. `GET /api/me` says who you are (and the Log out address).
 
-- **As scaffolded, only administrators have an account** (the emails in `ADMIN_EMAILS`, from the shared secrets file; made on
-  first sign-in) and the dashboard tile should be `"access": "admin"`. Nobody else can be let in. That is the safe default for
-  a private tool (scaffold with `--with-members` to let others in).
+- **Other people can be let in** (the scaffold's `--with-members` module, added 2026-12-03). `app/access.py` gives an account to
+  an administrator on first sign-in and to anyone else only after an administrator added them: each user has an `active` or
+  `removed` status, and anyone not added (or removed) is refused. `app/routers/users.py` is what the dashboard's Users page
+  drives as the administrator (list, add, remove, restore), and `app/routers/stats.py` is what its stats pages ask (bookmarks
+  per person). `tests/test_members.py` covers it. The dashboard tile is `"access": "member"`, and `bookmarks.db` is in
+  `shared_python.directory.APP_DATABASES`.
 - **Anything a person creates uses `owned.OwnedMixin`** (see the commented example in `app/models.py`): it adds a non-null,
   indexed `owner_id`, filters every query on the table to the signed-in person, and refuses a write that would put a row in
   someone else's name. Still check, in each route, that an id you are handed belongs to the caller, so someone else's id is a
   404. **Test it:** `tests/test_access.py` shows how to play two administrators with the `person` fixture; add a test that checks
   neither can see, change or delete the other's rows on every endpoint. A missed filter is the one bug here that leaks data
   between people.
-- **To let other people in** (the dashboard's Users page then adds them): give `account_for` in `app/access.py` the member
-  logic from `finances/app/access.py` (an `active`/`removed` status per user, "none" for anyone not added), add a small Users
-  router (`finances/app/routers/users.py`: list, add, remove, restore; the dashboard calls it as the administrator), and set the
-  dashboard tile to `"access": "member"`. Do that only once every table is scoped by `owner_id` and has its two-person tests.
 - **Locally** every request is `DEV_USER_EMAIL` (default `dev@localhost.test`, an administrator). To be someone else, set
   the `dev_user` cookie in the browser console (`document.cookie = "dev_user=bob@example.com; path=/"`; delete it to go back).
   Neither works in production.

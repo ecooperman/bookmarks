@@ -90,3 +90,19 @@ def test_two_people_cannot_mark_each_others_bookmarks(person):
     assert bob.patch(f"/api/bookmarks/{his}", json={"favorite": True}).status_code == 200
     assert alice.get("/api/bookmarks", params={"show": "favorite"}).json()["total"] == 0
     assert bob.get("/api/facets").json()["verdicts"]["favorite"] == 1
+
+
+def test_a_friend_let_in_has_their_own_private_bookmarks(person):
+    from tests.test_bookmarks import CHROME, FIREFOX
+
+    alice, friend = person(ALICE), person("friend@example.com")
+    alice.post("/api/users", json={"email": "friend@example.com"})
+    alice.post("/api/import", json={"profile": "Personal", "html": CHROME})
+    assert friend.get("/api/bookmarks").json()["total"] == 0  # starts empty: none of the administrator's
+    assert friend.post("/api/import", json={"profile": "Laptop", "html": FIREFOX}).json()["new_bookmarks"] == 2
+    hers = alice.get("/api/bookmarks").json()["items"][0]["id"]
+    assert friend.patch(f"/api/bookmarks/{hers}", json={"verdict": "discard"}).status_code == 404
+    theirs = friend.get("/api/bookmarks").json()["items"][0]["id"]
+    assert alice.patch(f"/api/bookmarks/{theirs}", json={"verdict": "discard"}).status_code == 404
+    assert [p["name"] for p in alice.get("/api/facets").json()["profiles"]] == ["Personal"]
+    assert alice.get("/api/bookmarks").json()["total"] == 3
