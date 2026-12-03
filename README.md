@@ -33,8 +33,9 @@ touching the API.
 | Endpoint | What it does |
 |---|---|
 | `POST /api/import` `{profile, html}` | Adds a browser's exported bookmarks file (the page reads the file and sends its text). Each address is kept once (`url_key`: case and a bare trailing slash evened out); each (profile, folder) it was found in is a `Place`. Repeating an import changes nothing. Answers counts: `links_in_file`, `new_bookmarks`, `already_had`, `new_places`, `skipped` (not web links). 400 for a file that is not bookmarks or has no web links |
-| `GET /api/bookmarks?q=&profile=&folder=&sort=&limit=&offset=` | `{total, items}`. Every word of `q` must appear in the title, the address or a folder name. `folder` includes the folders inside it; `folder=` (empty) with a profile is "not in a folder". `sort`: newest (default), oldest, title. At most 500 a page; the page asks 100 at a time |
-| `GET /api/facets` | `{total, profiles, folders}` for the filters, each with a count; a folder's count includes the folders inside it, and a folder holding only folders is listed too |
+| `GET /api/bookmarks?q=&profile=&folder=&show=&sort=&limit=&offset=` | `{total, items}`. `show`: all (default), undecided, keep, discard, favorite. Every word of `q` must appear in the title, the address or a folder name. `folder` includes the folders inside it; `folder=` (empty) with a profile is "not in a folder". `sort`: newest (default), oldest, title. At most 500 a page; the page asks 100 at a time |
+| `PATCH /api/bookmarks/{id}` `{verdict?, favorite?}` | What you decided while cleaning up: `verdict` is `""` (not decided), `keep` or `discard`. A favorite is always a keeper: starring one keeps it, and discarding or undeciding one takes its star away. Nothing is ever deleted; discarded ones stay in the archive. A re-import never changes a decision. 404 for an id that is not yours |
+| `GET /api/facets` | `{total, verdicts, profiles, folders}` for the filters (`verdicts`: undecided, keep, discard, favorite counts), each with a count; a folder's count includes the folders inside it, and a folder holding only folders is listed too |
 | `GET /api/me`, `GET /api/version` | who is signed in; the deployed commit |
 
 ## Accounts
@@ -126,5 +127,5 @@ Needs these repo secrets set once: `DO_HOST`, `DO_USER` (the `deploy` user), `DO
   (or milli/microseconds) since 1970; Firefox's `TAGS` are read but not yet stored; favicons (`ICON`) are ignored.
 - Only `http`/`https` links are kept; browser pages (`chrome://`), `javascript:` bookmarklets and Firefox `place:` folders are counted as skipped.
 - A bookmark's `added_at` is the earliest date any browser gave it; its title is the first one imported (a later import fills a blank one only).
-- Next, in `TODO.md` (projects folder): tags in place of folders, a link checker, favorites, export back to a browser file, a
+- Next, in `TODO.md` (projects folder): tags in place of folders, a link checker, export of the keepers or favorites back to a browser file, a
   per-profile Chrome extension that sends new bookmarks as they are made.

@@ -74,3 +74,19 @@ def test_two_people_never_see_each_others_bookmarks(person):
     assert bob.get("/api/bookmarks", params={"profile": "Personal"}).json()["total"] == 0
     assert [p["name"] for p in bob.get("/api/facets").json()["profiles"]] == ["Bobs"]
     assert alice.get("/api/bookmarks").json()["total"] == 3
+
+
+def test_two_people_cannot_mark_each_others_bookmarks(person):
+    from tests.test_bookmarks import CHROME
+
+    alice, bob = person(ALICE), person(BOB)
+    alice.post("/api/import", json={"profile": "Personal", "html": CHROME})
+    bob.post("/api/import", json={"profile": "Bobs", "html": CHROME})  # the same addresses, his own copies
+    hers = alice.get("/api/bookmarks").json()["items"][0]["id"]
+    assert bob.patch(f"/api/bookmarks/{hers}", json={"favorite": True}).status_code == 404
+    assert bob.patch(f"/api/bookmarks/{hers}", json={"verdict": "discard"}).status_code == 404
+    assert alice.get("/api/facets").json()["verdicts"] == {"undecided": 3, "keep": 0, "discard": 0, "favorite": 0}
+    his = bob.get("/api/bookmarks").json()["items"][0]["id"]
+    assert bob.patch(f"/api/bookmarks/{his}", json={"favorite": True}).status_code == 200
+    assert alice.get("/api/bookmarks", params={"show": "favorite"}).json()["total"] == 0
+    assert bob.get("/api/facets").json()["verdicts"]["favorite"] == 1

@@ -1,13 +1,19 @@
 from datetime import datetime
 
 from shared_python import owned
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import relationship
 
 from .database import Base
 
 USER_ACTIVE = "active"
 USER_REMOVED = "removed"
+
+# What you decided about a bookmark while cleaning up: nothing yet, worth keeping, or not worth keeping (still archived, never deleted).
+UNDECIDED = ""
+KEEP = "keep"
+DISCARD = "discard"
+VERDICTS = (UNDECIDED, KEEP, DISCARD)
 
 
 class User(Base):
@@ -38,6 +44,8 @@ class Bookmark(Base, owned.OwnedMixin):
     title = Column(Text, nullable=False, default="", server_default="")
     added_at = Column(DateTime, nullable=True, index=True)  # the earliest date a browser says it was bookmarked
     created_at = Column(DateTime, default=datetime.utcnow)
+    verdict = Column(String, nullable=False, default=UNDECIDED, server_default=UNDECIDED, index=True)  # one of VERDICTS
+    favorite = Column(Boolean, nullable=False, default=False, server_default=false(), index=True)  # always a KEEP too (crud.decide)
 
     places = relationship("Place", back_populates="bookmark", cascade="all, delete-orphan", order_by="Place.profile, Place.folder")
 

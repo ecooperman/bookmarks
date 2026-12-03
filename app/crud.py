@@ -83,11 +83,22 @@ SORTS = {
 }
 
 
+SHOW = {
+    "all": None,
+    "undecided": models.Bookmark.verdict == models.UNDECIDED,
+    "keep": models.Bookmark.verdict == models.KEEP,
+    "discard": models.Bookmark.verdict == models.DISCARD,
+    "favorite": models.Bookmark.favorite.is_(True),
+}
+
+
 def find(db: Session, q: str = "", profile: Optional[str] = None, folder: Optional[str] = None, sort: str = "newest",
-         limit: int = 100, offset: int = 0) -> schemas.BookmarkPage:
+         limit: int = 100, offset: int = 0, show: str = "all") -> schemas.BookmarkPage:
     """Every word of `q` must appear in the title, the address or a folder name (any case). `profile` and `folder` narrow to
-    bookmarks found there (a folder includes the folders inside it)."""
+    bookmarks found there (a folder includes the folders inside it). `show` narrows to one verdict, or to favorites."""
     query = db.query(models.Bookmark)
+    if SHOW.get(show) is not None:
+        query = query.filter(SHOW[show])
     for word in q.split():
         pattern = _like(word)
         query = query.filter(or_(
@@ -107,8 +118,31 @@ def find(db: Session, q: str = "", profile: Optional[str] = None, folder: Option
     return schemas.BookmarkPage(total=total, items=items)
 
 
+# --- deciding what to keep ---------------------------------------------------------
+
+def get_bookmark(db: Session, bookmark_id: int) -> Optional[models.Bookmark]:
+    return db.query(models.Bookmark).filter(models.Bookmark.id == bookmark_id).first()  # someone else's id is None (owned.py)
+
+
+def decide(db: Session, bookmark: models.Bookmark, change: schemas.BookmarkChange) -> models.Bookmark:
+    """A favorite is always a keeper: starring keeps it, and anything but keep takes the star away."""
+    if change.verdict is not None:
+        bookmark.verdict = change.verdict
+        if change.verdict != models.KEEP:
+            bookmark.favorite = False
+    if change.favorite is not None:
+        bookmark.favorite = change.favorite
+        if change.favorite:
+            bookmark.verdict = models.KEEP
+    db.commit()
+    db.refresh(bookmark)
+    return bookmark
+
+
 def facets(db: Session) -> schemas.Facets:
     total = db.query(func.count(models.Bookmark.id)).scalar()
+    by_verdict = dict(db.query(models.Bookmark.verdict, func.count(models.Bookmark.id)).group_by(models.Bookmark.verdict).all())
+    favorites = db.query(func.count(models.Bookmark.id)).filter(models.Bookmark.favorite.is_(True)).scalar()
     profiles = (
         db.query(models.Place.profile, func.count(func.distinct(models.Place.bookmark_id)))
         .group_by(models.Place.profile).order_by(models.Place.profile).all()
@@ -122,6 +156,10 @@ def facets(db: Session) -> schemas.Facets:
     folders = [(p, f, len(ids)) for (p, f), ids in sorted(inside.items())]
     return schemas.Facets(
         total=total,
+        verdicts=schemas.VerdictCounts(
+            undecided=by_verdict.get(models.UNDECIDED, 0), keep=by_verdict.get(models.KEEP, 0),
+            discard=by_verdict.get(models.DISCARD, 0), favorite=favorites,
+        ),
         profiles=[schemas.ProfileCount(name=name, count=count) for name, count in profiles],
         folders=[schemas.FolderCount(profile=p, folder=f, count=c) for p, f, c in folders],
     )

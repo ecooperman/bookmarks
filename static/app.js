@@ -17,8 +17,14 @@ const searchEl = document.getElementById("search");
 const profileEl = document.getElementById("profile-filter");
 const folderEl = document.getElementById("folder-filter");
 const sortEl = document.getElementById("sort");
+const showEl = document.getElementById("show-filter");
 
-const state = { facets: { total: 0, profiles: [], folders: [] }, shown: 0, total: 0, loadId: 0 };
+const state = {
+  facets: { total: 0, verdicts: { undecided: 0, keep: 0, discard: 0, favorite: 0 }, profiles: [], folders: [] },
+  shown: 0,
+  total: 0,
+  loadId: 0,
+};
 const number = (n) => n.toLocaleString();
 
 // --- one bookmark --------------------------------------------------------------
@@ -37,6 +43,47 @@ function addedLabel(iso) {
   return `Added ${when.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}`;
 }
 
+// Does a bookmark still belong in the list being shown (after you change it)?
+function matchesShow(b) {
+  const show = showEl.value;
+  if (show === "all") return true;
+  if (show === "favorite") return b.favorite;
+  if (show === "undecided") return b.verdict === "";
+  return b.verdict === show;
+}
+
+function verdictButton(b, verdict, label) {
+  const on = b.verdict === verdict;
+  return Global.el(
+    "button",
+    {
+      type: "button",
+      class: `verdict-btn verdict-${verdict}`,
+      "aria-pressed": String(on),
+      "data-btn-icon": verdict === "keep" ? "check" : "x",
+      title: on ? "Click again to undecide" : label,
+      onclick: () => change(b, { verdict: on ? "" : verdict }),
+    },
+    [label]
+  );
+}
+
+function starButton(b) {
+  return Global.el(
+    "button",
+    {
+      type: "button",
+      class: "icon-btn star-btn",
+      "aria-pressed": String(b.favorite),
+      "aria-label": b.favorite ? "Remove from favorites" : "Add to favorites (also keeps it)",
+      title: b.favorite ? "Remove from favorites" : "Add to favorites (also keeps it)",
+      "data-btn-icon": "none",
+      onclick: () => change(b, { favorite: !b.favorite }),
+    },
+    [b.favorite ? "\u2605" : "\u2606"]
+  );
+}
+
 function buildBookmark(b) {
   const link = Global.el("a", { class: "bookmark-title", href: b.url, target: "_blank", rel: "noopener noreferrer" }, [b.title || b.url]);
   const meta = Global.el("div", { class: "bookmark-meta" }, [Global.el("span", { class: "bookmark-host" }, [host(b.url)])]);
@@ -46,7 +93,32 @@ function buildBookmark(b) {
     const where = place.folder ? `${place.profile} · ${place.folder}` : place.profile;
     meta.append(Global.el("span", { class: "bookmark-place", title: "Where it was bookmarked" }, [where]));
   }
-  return Global.el("li", { class: "bookmark" }, [link, meta]);
+  const actions = Global.el("div", { class: "bookmark-actions" }, [verdictButton(b, "keep", "Keep"), verdictButton(b, "discard", "Discard")]);
+  const body = Global.el("div", { class: "bookmark-body" }, [link, meta]);
+  const row = Global.el("li", { class: `bookmark${b.verdict ? " is-" + b.verdict : ""}`, "data-id": String(b.id) }, [starButton(b), body, actions]);
+  Global.iconifyButtons(row);
+  return row;
+}
+
+// Saves a decision, then redraws that row, or takes it out of a list it no longer belongs in ("Not decided yet").
+async function change(b, body) {
+  const row = listEl.querySelector(`[data-id="${b.id}"]`);
+  row?.querySelectorAll("button").forEach((btn) => (btn.disabled = true));
+  try {
+    const saved = await api(`${API}/bookmarks/${b.id}`, "PATCH", body);
+    if (row && matchesShow(saved)) row.replaceWith(buildBookmark(saved));
+    else if (row) {
+      row.remove();
+      state.shown -= 1;
+      state.total -= 1;
+      showCount();
+      if (!state.total) showEmpty();
+    }
+    loadFacets().catch(() => {}); // the counts in the filters
+  } catch (err) {
+    row?.querySelectorAll("button").forEach((btn) => (btn.disabled = false));
+    Global.showMessage(err.message, "error");
+  }
 }
 
 // --- the list ------------------------------------------------------------------
@@ -54,6 +126,7 @@ function buildBookmark(b) {
 function query(offset) {
   const params = new URLSearchParams({ sort: sortEl.value, limit: String(PAGE_SIZE), offset: String(offset) });
   if (searchEl.value.trim()) params.set("q", searchEl.value.trim());
+  if (showEl.value !== "all") params.set("show", showEl.value);
   if (profileEl.value) params.set("profile", profileEl.value);
   if (profileEl.value && folderEl.value !== "") params.set("folder", folderEl.value === "(top)" ? "" : folderEl.value);
   return `${API}/bookmarks?${params}`;
@@ -68,7 +141,7 @@ function showCount() {
 function showEmpty() {
   listEl.replaceChildren();
   const note = state.facets.total
-    ? "Nothing matches. Try fewer words, or another profile or folder."
+    ? "Nothing here. Try fewer words, or another profile, folder or Keep / Discard choice."
     : "No bookmarks yet. Use Import bookmarks above with a file exported from your browser.";
   listEl.after(Global.el("p", { class: "empty-note", id: "empty-note" }, [note]));
 }
@@ -99,6 +172,14 @@ function option(value, label) {
   return Global.el("option", { value }, [label]);
 }
 
+// "Not decided yet (812)" and so on, so you can see how far the clean-up has got.
+function fillShow() {
+  const v = state.facets.verdicts;
+  const counts = { all: state.facets.total, undecided: v.undecided, keep: v.keep, favorite: v.favorite, discard: v.discard };
+  const names = { all: "Everything", undecided: "Not decided yet", keep: "Keeping", favorite: "Favorites", discard: "Discarded" };
+  for (const opt of showEl.options) opt.textContent = `${names[opt.value]} (${number(counts[opt.value])})`;
+}
+
 function fillProfiles() {
   const keep = profileEl.value;
   profileEl.replaceChildren(option("", "Every profile"), ...state.facets.profiles.map((p) => option(p.name, `${p.name} (${number(p.count)})`)));
@@ -125,6 +206,7 @@ function fillFolders() {
 
 async function loadFacets() {
   state.facets = await api(`${API}/facets`);
+  fillShow();
   fillProfiles();
 }
 
@@ -139,6 +221,7 @@ profileEl.addEventListener("change", () => {
 });
 folderEl.addEventListener("change", () => loadBookmarks());
 sortEl.addEventListener("change", () => loadBookmarks());
+showEl.addEventListener("change", () => loadBookmarks());
 moreBtn.addEventListener("click", () => loadBookmarks(true));
 
 // --- importing a file ----------------------------------------------------------

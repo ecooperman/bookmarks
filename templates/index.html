@@ -52,12 +52,21 @@
         <select id="folder-filter" aria-label="Folder" disabled>
           <option value="">Every folder</option>
         </select>
+        <select id="show-filter" aria-label="Keep or discard">
+          <option value="all">Everything</option>
+          <option value="undecided">Not decided yet</option>
+          <option value="keep">Keeping</option>
+          <option value="favorite">Favorites</option>
+          <option value="discard">Discarded</option>
+        </select>
         <select id="sort" aria-label="Order">
           <option value="newest">Newest first</option>
           <option value="oldest">Oldest first</option>
           <option value="title">By title</option>
         </select>
       </div>
+      <p class="form-help">Go through them with <strong>Keep</strong> and <strong>Discard</strong>; star (&#9733;) the few you want back in a
+        browser bar. Discarded ones stay in the archive, just out of the way.</p>
       <ul id="bookmark-list" class="bookmark-list"></ul>
       <button id="show-more" type="button" class="secondary-btn hidden" data-btn-icon="arrow-down">Show more</button>
     </section>

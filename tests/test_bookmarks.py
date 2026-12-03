@@ -140,3 +140,58 @@ def test_a_file_that_is_not_bookmarks_or_has_no_links_is_refused(client):
     assert client.post("/api/import", json={"profile": "   ", "html": CHROME}).status_code == 422
     assert client.post("/api/import", json={"profile": "x" * 61, "html": CHROME}).status_code == 422
     assert client.get("/api/bookmarks").json()["total"] == 0
+
+
+def test_a_new_bookmark_is_undecided_and_not_a_favorite(client):
+    client.post("/api/import", json={"profile": "Personal", "html": CHROME})
+    assert {(b["verdict"], b["favorite"]) for b in client.get("/api/bookmarks").json()["items"]} == {("", False)}
+    assert client.get("/api/facets").json()["verdicts"] == {"undecided": 3, "keep": 0, "discard": 0, "favorite": 0}
+
+
+def test_keep_discard_and_favorite_and_a_favorite_is_always_kept(client):
+    client.post("/api/import", json={"profile": "Personal", "html": CHROME})
+    ids = {b["title"]: b["id"] for b in client.get("/api/bookmarks").json()["items"]}
+    pie, example, top = ids["Apple pie"], ids["Example & Co"], ids["Loose at the top"]
+    patch = lambda i, **body: client.patch(f"/api/bookmarks/{i}", json=body)  # noqa: E731
+
+    got = patch(pie, favorite=True).json()
+    assert (got["verdict"], got["favorite"]) == ("keep", True)  # starring keeps it
+    got = patch(example, verdict="keep").json()
+    assert (got["verdict"], got["favorite"]) == ("keep", False)
+    got = patch(top, verdict="discard").json()
+    assert (got["verdict"], got["favorite"]) == ("discard", False)
+    assert client.get("/api/facets").json()["verdicts"] == {"undecided": 0, "keep": 2, "discard": 1, "favorite": 1}
+
+    titles = lambda **params: sorted(b["title"] for b in client.get("/api/bookmarks", params=params).json()["items"])  # noqa: E731
+    assert titles(show="keep") == ["Apple pie", "Example & Co"]
+    assert titles(show="favorite") == ["Apple pie"]
+    assert titles(show="discard") == ["Loose at the top"]
+    assert titles(show="undecided") == []
+    assert titles(show="all") == titles() == ["Apple pie", "Example & Co", "Loose at the top"]
+    assert titles(show="keep", q="apple") == ["Apple pie"]  # combines with search
+
+    got = patch(pie, verdict="discard").json()
+    assert (got["verdict"], got["favorite"]) == ("discard", False)  # a discarded one loses its star
+    patch(pie, favorite=True)
+    got = patch(pie, verdict="").json()
+    assert (got["verdict"], got["favorite"]) == ("", False)  # and so does one put back to undecided
+    patch(example, favorite=True)
+    got = patch(example, favorite=False).json()
+    assert (got["verdict"], got["favorite"]) == ("keep", False)  # un-starring leaves it kept
+
+
+def test_importing_again_keeps_what_you_decided(client):
+    client.post("/api/import", json={"profile": "Personal", "html": CHROME})
+    pie = client.get("/api/bookmarks", params={"q": "pie"}).json()["items"][0]["id"]
+    client.patch(f"/api/bookmarks/{pie}", json={"favorite": True})
+    client.post("/api/import", json={"profile": "Work", "html": FIREFOX})
+    got = client.get("/api/bookmarks", params={"q": "pie"}).json()["items"][0]
+    assert (got["verdict"], got["favorite"]) == ("keep", True)
+
+
+def test_bad_changes_are_refused(client):
+    client.post("/api/import", json={"profile": "Personal", "html": CHROME})
+    some = client.get("/api/bookmarks").json()["items"][0]["id"]
+    assert client.patch(f"/api/bookmarks/{some}", json={"verdict": "maybe"}).status_code == 422
+    assert client.patch("/api/bookmarks/999999", json={"verdict": "keep"}).status_code == 404
+    assert client.get("/api/bookmarks", params={"show": "starred"}).status_code == 422

@@ -45,7 +45,17 @@ class BookmarkOut(BaseModel):
     url: str
     title: str
     added_at: Optional[datetime] = None
+    verdict: Literal["", "keep", "discard"]  # "" = not decided yet
+    favorite: bool
     places: List[PlaceOut]
+
+
+class BookmarkChange(BaseModel):
+    """PATCH /api/bookmarks/{id}: what you decided about it. Starring one also keeps it; discarding one, or putting it back
+    to undecided, takes its star away (a favorite is always a keeper)."""
+
+    verdict: Optional[Literal["", "keep", "discard"]] = None
+    favorite: Optional[bool] = None
 
 
 class BookmarkPage(BaseModel):
@@ -64,9 +74,17 @@ class FolderCount(BaseModel):
     count: int
 
 
+class VerdictCounts(BaseModel):
+    undecided: int
+    keep: int
+    discard: int
+    favorite: int
+
+
 class Facets(BaseModel):
     """What the filters offer: every profile and every folder, each with how many bookmarks are in it."""
 
     total: int
+    verdicts: VerdictCounts
     profiles: List[ProfileCount]
     folders: List[FolderCount]

@@ -1,4 +1,4 @@
-"""Importing a browser's exported bookmarks file, and finding bookmarks. Everything here is the signed-in person's own (owned.py)."""
+"""Importing a browser's exported bookmarks file, finding bookmarks, and marking which to keep. Everything here is the signed-in person's own (owned.py)."""
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -29,11 +29,20 @@ def list_bookmarks(
     profile: Optional[str] = Query(None, max_length=60),
     folder: Optional[str] = Query(None, max_length=1000),
     sort: str = Query("newest", pattern="^(newest|oldest|title)$"),
+    show: str = Query("all", pattern="^(all|undecided|keep|discard|favorite)$"),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    return crud.find(db, q=q, profile=profile, folder=folder, sort=sort, limit=limit, offset=offset)
+    return crud.find(db, q=q, profile=profile, folder=folder, sort=sort, limit=limit, offset=offset, show=show)
+
+
+@router.patch("/bookmarks/{bookmark_id}", response_model=schemas.BookmarkOut)
+def change_bookmark(bookmark_id: int, body: schemas.BookmarkChange, db: Session = Depends(get_db)):
+    bookmark = crud.get_bookmark(db, bookmark_id)
+    if bookmark is None:
+        raise HTTPException(status_code=404, detail="That bookmark isn't here any more.")
+    return crud.decide(db, bookmark, body)
 
 
 @router.get("/facets", response_model=schemas.Facets)
